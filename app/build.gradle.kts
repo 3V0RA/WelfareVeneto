@@ -18,22 +18,18 @@ android {
         versionName = "1.0.$runNumber"
     }
 
+    // La chiave privata arriva dai secrets di GitHub (mai nel repository).
+    // Senza secrets (es. in un fork) l'APK viene firmata con la chiave di debug.
+    val ksPath = System.getenv("SIGNING_KEYSTORE_PATH")
+    val hasPrivateKey = !ksPath.isNullOrBlank()
+
     signingConfigs {
-        create("release") {
-            // Se nei secrets del repo c'è una chiave privata la usa,
-            // altrimenti usa la chiave pubblica inclusa nel repository
-            // (così gli aggiornamenti si installano sopra la versione precedente).
-            val ksPath = System.getenv("SIGNING_KEYSTORE_PATH")
-            if (!ksPath.isNullOrBlank()) {
-                storeFile = file(ksPath)
+        if (hasPrivateKey) {
+            create("release") {
+                storeFile = file(ksPath!!)
                 storePassword = System.getenv("SIGNING_STORE_PASSWORD")
                 keyAlias = System.getenv("SIGNING_KEY_ALIAS")
                 keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            } else {
-                storeFile = rootProject.file("signing/public.jks")
-                storePassword = "welfareveneto"
-                keyAlias = "welfareveneto"
-                keyPassword = "welfareveneto"
             }
         }
     }
@@ -41,7 +37,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasPrivateKey) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
         }
     }
 

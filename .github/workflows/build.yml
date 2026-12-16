@@ -23,7 +23,8 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Chiave di firma privata (facoltativa, dai secrets del repo)
+      - name: Chiave di firma privata (dai secrets del repo)
+        id: signing
         env:
           KS_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -38,9 +39,11 @@ jobs:
               echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
               echo "SIGNING_KEY_PASSWORD=$KEY_PASS"
             } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Uso la chiave privata dai secrets."
           else
-            echo "Nessun secret: uso la chiave pubblica del repository."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secrets di firma mancanti: APK firmata con chiave di debug, nessuna release pubblicata."
           fi
 
       - name: Compila APK
@@ -57,7 +60,7 @@ jobs:
           path: out/*.apk
 
       - name: Pubblica la release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}

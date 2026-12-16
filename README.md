@@ -38,14 +38,18 @@ Requisiti: Android 8.0 o successivo.
 
 Ogni modifica al ramo `main` avvia **GitHub Actions**, che compila l'APK e la pubblica in Releases.
 
-L'APK è firmata con la chiave in `signing/public.jks`, inclusa apposta nel repository: così ogni nuova versione si installa sopra la precedente. Chi preferisce una chiave privata può aggiungere questi secrets nelle impostazioni del repository, e il workflow userà quella:
+Le APK pubblicate sono firmate con una chiave privata, conservata nei secrets del repository e mai nel codice:
 
 - `SIGNING_KEYSTORE_BASE64`
 - `SIGNING_STORE_PASSWORD`
 - `SIGNING_KEY_ALIAS`
 - `SIGNING_KEY_PASSWORD`
 
-Attenzione: se cambi chiave, chi ha già installato l'app dovrà disinstallarla prima di installare la nuova versione.
+Senza questi secrets (per esempio in un fork) il workflow compila comunque, con la chiave di debug, ma non pubblica release.
+
+## Problemi noti
+
+Se dopo il login compare "Ooops… errore inaspettato", probabilmente un ad-blocker (AdGuard, Blokada, moduli hosts…) blocca un servizio del portale. Aggiungi alla whitelist `welfare.it`, `analytics.welfare.it` e `amazoncognito.com`.
 
 ## Licenza
 
