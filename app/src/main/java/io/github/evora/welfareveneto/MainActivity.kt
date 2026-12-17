@@ -1,5 +1,6 @@
 package io.github.evora.welfareveneto
 
+import android.app.Activity
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -31,7 +32,7 @@ import androidx.webkit.WebViewFeature
 import android.widget.Toast
 import org.json.JSONObject
 
-class MainActivity : BaseActivity() {
+class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
@@ -45,7 +46,6 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        installLockOverlay()
         Ui.edgeToEdge(this, findViewById(R.id.root))
 
         web = findViewById(R.id.web)

@@ -1,5 +1,6 @@
 package io.github.evora.welfareveneto
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
@@ -15,7 +16,7 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 
 /** Schermata nativa con saldo, speso e scadenze di ogni credito welfare. */
-class BalanceActivity : BaseActivity() {
+class BalanceActivity : Activity() {
 
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -24,7 +25,6 @@ class BalanceActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_balance)
-        installLockOverlay()
         Ui.edgeToEdge(this, findViewById(R.id.root))
 
         content = findViewById(R.id.content)
