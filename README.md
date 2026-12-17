@@ -8,13 +8,15 @@ App Android **non ufficiale** per il portale welfare `sssregioneveneto.welfare.i
 
 - **Tutto il portale nell'app**: buoni acquisto, ordini, portafoglio, mappa dei negozi e acquisti funzionano come sul sito, a schermo intero.
 - **Accesso salvato**: entri una volta con le tue credenziali del portale e resti collegato finché il sito non chiude la sessione.
-- **Il mio saldo**: schermata veloce (pulsante **€** in basso a sinistra) con credito disponibile, speso, data di scadenza e ultima ricarica.
+- **Barra delle schede** in basso: Portale, Tutti i buoni, Saldo.
+- **Tutti i buoni**: un'unica lista con i buoni di "Per tutti i giorni" e "Shopping" (cataloghi completi e sotto-categorie), con ricerca per nome, filtri e ordinamento per nome o prezzo. Toccando un buono si apre la sua pagina nel portale per l'acquisto.
+- **Il mio saldo**: credito disponibile, speso, data di scadenza e ultima ricarica.
 - **Notifiche**:
   - quando arriva una **ricarica**;
   - quando il credito sta per **scadere** (30, 7 e 1 giorno prima);
   - quando serve **rifare l'accesso**.
 - **Widget** per la schermata home con saldo disponibile e prossima scadenza.
-- **Scorciatoia "Saldo"**: tieni premuta l'icona dell'app.
+- **Scorciatoie "Saldo" e "Tutti i buoni"**: tieni premuta l'icona dell'app.
 - **Download** dei buoni (PDF) nella cartella `Download/WelfareVeneto`.
 
 ## Installazione

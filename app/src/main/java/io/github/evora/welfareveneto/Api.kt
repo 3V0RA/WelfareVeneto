@@ -45,10 +45,11 @@ object Api {
     /** Va chiamata sul thread principale. */
     fun cookies(): String? = CookieManager.getInstance().getCookie(API)
 
+    /** GET autenticato verso l'API del portale; restituisce il corpo JSON. */
     @Throws(IOException::class, AuthException::class)
-    fun fetchBalances(c: Context, cookie: String?): Summary {
+    fun get(c: Context, cookie: String?, url: String): String {
         if (cookie.isNullOrBlank()) throw AuthException()
-        val conn = (URL("$API/me/balances").openConnection() as HttpURLConnection).apply {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
             setRequestProperty("Accept", "application/json")
@@ -62,12 +63,15 @@ object Api {
             val code = conn.responseCode
             if (code == 401 || code == 403) throw AuthException()
             if (code !in 200..299) throw IOException("HTTP $code")
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            return parse(body, System.currentTimeMillis())
+            return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }
     }
+
+    @Throws(IOException::class, AuthException::class)
+    fun fetchBalances(c: Context, cookie: String?): Summary =
+        parse(get(c, cookie, "$API/me/balances"), System.currentTimeMillis())
 
     fun parse(json: String, fetchedAt: Long): Summary {
         val root = JSONObject(json)

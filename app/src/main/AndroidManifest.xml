@@ -38,6 +38,12 @@
             android:exported="true"
             android:label="@string/balance_title" />
 
+        <activity
+            android:name=".CatalogActivity"
+            android:exported="true"
+            android:label="Tutti i buoni"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <receiver
             android:name=".BalanceWidget"
             android:exported="false"

@@ -10,4 +10,14 @@
             android:targetClass="io.github.evora.welfareveneto.BalanceActivity"
             android:targetPackage="io.github.evora.welfareveneto" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="buoni"
+        android:shortcutShortLabel="@string/shortcut_catalog">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.evora.welfareveneto.CatalogActivity"
+            android:targetPackage="io.github.evora.welfareveneto" />
+    </shortcut>
 </shortcuts>

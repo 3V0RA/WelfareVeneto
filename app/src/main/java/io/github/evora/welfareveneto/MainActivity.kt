@@ -54,13 +54,13 @@ class MainActivity : Activity() {
         extHost = findViewById(R.id.ext_host)
         findViewById<View>(R.id.ext_close).setOnClickListener { web.loadUrl(Api.SITE + "/") }
 
-        val fab = findViewById<View>(R.id.fab)
-        fab.setOnClickListener { startActivity(Intent(this, BalanceActivity::class.java)) }
-        fab.setOnLongClickListener {
-            fab.visibility = View.GONE
-            toast("Pulsante nascosto fino alla prossima apertura")
-            true
+        findViewById<View>(R.id.tab_portal).setOnClickListener {
+            val host = Uri.parse(web.url ?: "").host
+            if (isPortal(host)) web.evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'})", null)
+            else web.loadUrl(Api.SITE + "/")
         }
+        findViewById<View>(R.id.tab_catalog).setOnClickListener { startActivity(Intent(this, CatalogActivity::class.java)) }
+        findViewById<View>(R.id.tab_balance).setOnClickListener { startActivity(Intent(this, BalanceActivity::class.java)) }
 
         Notifier.createChannels(this)
         Sync.schedulePeriodic(this)

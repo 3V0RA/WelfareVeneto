@@ -92,6 +92,7 @@ class BalanceActivity : Activity() {
             cm.flush()
             WebStorage.getInstance().deleteAllData()
             Store.clearUserData(this)
+            Catalog.clear(this)
             getSystemService(NotificationManager::class.java).cancelAll()
             BalanceWidget.updateAll(this)
             startActivity(

@@ -5,6 +5,7 @@
     <string name="widget_name">Saldo welfare</string>
     <string name="widget_description">Credito welfare disponibile e prossima scadenza</string>
     <string name="shortcut_balance">Saldo</string>
+    <string name="shortcut_catalog">Tutti i buoni</string>
     <string name="disclaimer_title">App non ufficiale</string>
     <string name="disclaimer_text">WelfareVeneto è un\'app gratuita e non ufficiale, creata da un utente. Non è realizzata né approvata dalla Regione Veneto o dal gestore della piattaforma welfare.\n\nL\'app apre il portale welfare originale: accedi con le tue credenziali come sul sito. Email e password restano tra te e il sito; l\'app non le legge né le salva.\n\nPer avvisarti di ricariche e scadenze l\'app controlla il tuo saldo ogni qualche ora usando la sessione già aperta. I dati restano sul telefono.</string>
     <string name="disclaimer_ok">Ho capito</string>
