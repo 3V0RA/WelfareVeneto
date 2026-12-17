@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Pubblica una nuova release"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -70,7 +75,11 @@ jobs:
           path: out/*.apk
 
       - name: Pubblica la release
-        if: github.ref == 'refs/heads/main' && steps.signing.outputs.signed == 'true'
+        # Release solo su richiesta: avvio manuale, oppure "[release]" nel messaggio del commit.
+        if: >-
+          github.ref == 'refs/heads/main' && steps.signing.outputs.signed == 'true' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.release) ||
+           contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
