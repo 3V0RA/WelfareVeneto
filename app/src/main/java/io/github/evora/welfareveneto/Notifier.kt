@@ -51,6 +51,16 @@ object Notifier {
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(pi)
             .setAutoCancel(true)
+            // Sulla schermata di blocco non mostra importi.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                Notification.Builder(c, channel)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setColor(c.getColor(R.color.primary))
+                    .setContentTitle(title)
+                    .setContentText("Sblocca il telefono per i dettagli")
+                    .build()
+            )
             .build()
         c.getSystemService(NotificationManager::class.java).notify(id, n)
     }

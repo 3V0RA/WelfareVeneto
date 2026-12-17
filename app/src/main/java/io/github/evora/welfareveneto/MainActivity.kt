@@ -2,7 +2,6 @@ package io.github.evora.welfareveneto
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
@@ -16,7 +15,6 @@ import android.os.Environment
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
-import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,24 +23,36 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.widget.Toast
 import org.json.JSONObject
 
-class MainActivity : Activity() {
+class MainActivity : BaseActivity() {
 
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var geoCallback: GeolocationPermissions.Callback? = null
     private var geoOrigin: String? = null
+    private var clearHistoryOnLoad = false
+    private lateinit var extBar: View
+    private lateinit var extHost: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        installLockOverlay()
         Ui.edgeToEdge(this, findViewById(R.id.root))
 
         web = findViewById(R.id.web)
         progress = findViewById(R.id.progress)
+        extBar = findViewById(R.id.ext_bar)
+        extHost = findViewById(R.id.ext_host)
+        findViewById<View>(R.id.ext_close).setOnClickListener { web.loadUrl(Api.SITE + "/") }
 
         val fab = findViewById<View>(R.id.fab)
         fab.setOnClickListener { startActivity(Intent(this, BalanceActivity::class.java)) }
@@ -64,12 +74,19 @@ class MainActivity : Activity() {
 
     private fun startUrl(i: Intent?): String {
         val data = i?.data
-        return if (data != null && data.host?.endsWith("welfare.it") == true) data.toString() else Api.SITE + "/"
+        return if (data != null && data.scheme == "https" && isPortal(data.host)) data.toString() else Api.SITE + "/"
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let { if (it.host?.endsWith("welfare.it") == true) web.loadUrl(it.toString()) }
+        if (intent.getBooleanExtra(EXTRA_LOGGED_OUT, false)) {
+            // Dopo "Esci": svuota cache e cronologia e torna al login.
+            web.clearCache(true)
+            clearHistoryOnLoad = true
+            web.loadUrl(Api.SITE + "/")
+            return
+        }
+        intent.data?.let { if (it.scheme == "https" && isPortal(it.host)) web.loadUrl(it.toString()) }
     }
 
     private fun showDisclaimer() {
@@ -110,10 +127,13 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(false)
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = false
+            saveFormData = false
         }
         Store.setUserAgent(this, web.settings.userAgentString)
-        web.addJavascriptInterface(DownloadBridge(), "WVBridge")
+        installDownloadBridge()
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -121,6 +141,15 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 progress.visibility = View.VISIBLE
+                updateExternalBar(url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                updateExternalBar(url)
+                if (clearHistoryOnLoad) {
+                    clearHistoryOnLoad = false
+                    view.clearHistory()
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -171,7 +200,11 @@ class MainActivity : Activity() {
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
             when {
-                url.startsWith("blob:") -> web.evaluateJavascript(blobJs(url, name), null)
+                url.startsWith("blob:") -> if (isPortal(Uri.parse(web.url ?: "").host)) {
+                    web.evaluateJavascript(blobJs(url, name), null)
+                } else {
+                    toast("Download non consentito fuori dal portale")
+                }
                 url.startsWith("data:") -> saveDataUrl(url, name)
                 else -> enqueueDownload(url, userAgent, mimeType, name)
             }
@@ -189,7 +222,7 @@ class MainActivity : Activity() {
               x.responseType = 'blob';
               x.onload = function(){
                 var r = new FileReader();
-                r.onloadend = function(){ WVBridge.saveDataUrl(r.result, $n); };
+                r.onloadend = function(){ WVBridge.postMessage(JSON.stringify({d: r.result, n: $n})); };
                 r.readAsDataURL(x.response);
               };
               x.send();
@@ -207,10 +240,45 @@ class MainActivity : Activity() {
         }
     }
 
-    inner class DownloadBridge {
-        @JavascriptInterface
-        fun saveDataUrl(dataUrl: String, name: String) {
-            runOnUiThread { this@MainActivity.saveDataUrl(dataUrl, name) }
+    /**
+     * Ponte per i file generati dalla pagina (buoni PDF): accetta messaggi solo
+     * dalla pagina principale del portale https://*.welfare.it, mai da siti esterni o iframe.
+     */
+    private fun installDownloadBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(
+            web, "WVBridge", setOf("https://*.welfare.it"),
+            object : WebViewCompat.WebMessageListener {
+                override fun onPostMessage(
+                    view: WebView, message: WebMessageCompat, sourceOrigin: Uri,
+                    isMainFrame: Boolean, replyProxy: JavaScriptReplyProxy
+                ) {
+                    if (!isMainFrame || sourceOrigin.scheme != "https" || !isPortal(sourceOrigin.host)) return
+                    val data = message.data ?: return
+                    try {
+                        val o = JSONObject(data)
+                        saveDataUrl(o.getString("d"), o.getString("n"))
+                    } catch (e: Exception) {
+                        toast("Download non riuscito")
+                    }
+                }
+            }
+        )
+    }
+
+    private fun isPortal(host: String?): Boolean =
+        host != null && (host == "welfare.it" || host.endsWith(".welfare.it"))
+
+    /** Fuori dal portale mostra sempre il dominio reale, così una pagina falsa non passa inosservata. */
+    private fun updateExternalBar(url: String?) {
+        val uri = url?.let { Uri.parse(it) } ?: return
+        val host = uri.host ?: return
+        if (isPortal(host)) {
+            extBar.visibility = View.GONE
+        } else {
+            val lock = if (uri.scheme == "https") "🔒" else "⚠️"
+            extHost.text = "$lock $host · sito esterno"
+            extBar.visibility = View.VISIBLE
         }
     }
 
@@ -238,7 +306,12 @@ class MainActivity : Activity() {
     /** Pagine web: dentro l'app. Telefono, email, mappe, app esterne: fuori. */
     private fun handleUrl(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return false
-        if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "blob" || scheme == "data") return false
+        if (scheme == "http") {
+            // Mai connessioni non cifrate: passa sempre a HTTPS.
+            web.loadUrl(uri.buildUpon().scheme("https").build().toString())
+            return true
+        }
+        if (scheme == "https" || scheme == "about" || scheme == "blob" || scheme == "data") return false
         if (scheme == "intent") {
             try {
                 val intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
@@ -310,6 +383,7 @@ class MainActivity : Activity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     companion object {
+        const val EXTRA_LOGGED_OUT = "logged_out"
         private const val REQ_NOTIF = 1
         private const val REQ_LOC = 2
         private const val REQ_FILE = 3

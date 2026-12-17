@@ -28,6 +28,16 @@ Per aggiornare, installa la nuova versione sopra quella vecchia: dati e accesso 
 
 Requisiti: Android 8.0 o successivo.
 
+## Sicurezza
+
+- **Blocco app** con impronta, volto o PIN del telefono: viene chiesto all'apertura e dopo 5 minuti in background (serve un blocco schermo attivo).
+- **Schermata protetta**: niente screenshot e niente anteprima del contenuto nelle app recenti.
+- **Solo HTTPS**: i link `http://` passano in automatico a HTTPS, i contenuti non cifrati sono bloccati e un certificato non valido blocca la pagina.
+- **Siti esterni in evidenza**: fuori da `welfare.it` (es. pagine di pagamento) compare una barra gialla con il dominio reale.
+- **Ponte limitato**: il salvataggio dei buoni accetta richieste solo dalle pagine del portale.
+- **Notifiche discrete**: sulla schermata di blocco non mostrano importi.
+- **Esci**: nella schermata Saldo chiude la sessione e cancella i dati salvati sul telefono.
+
 ## Privacy
 
 - Email e password le scrivi direttamente nella pagina del portale: l'app non le legge e non le salva.

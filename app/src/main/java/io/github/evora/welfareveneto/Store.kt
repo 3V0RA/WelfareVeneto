@@ -36,6 +36,14 @@ object Store {
         }
     }
 
+    /** Cancella saldo e stato salvati (resta solo l'accettazione dell'avviso iniziale). */
+    fun clearUserData(c: Context) {
+        val keep = setOf("disclaimer", "ua")
+        val e = p(c).edit()
+        p(c).all.keys.filter { it !in keep }.forEach { e.remove(it) }
+        e.commit()
+    }
+
     fun expiryNotified(c: Context, id: String, expires: String, days: Int) =
         p(c).getBoolean("exp:$id:$expires:$days", false)
 

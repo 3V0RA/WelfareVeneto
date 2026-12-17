@@ -1,18 +1,21 @@
 package io.github.evora.welfareveneto
 
-import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import java.util.concurrent.Executors
 
 /** Schermata nativa con saldo, speso e scadenze di ogni credito welfare. */
-class BalanceActivity : Activity() {
+class BalanceActivity : BaseActivity() {
 
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -21,6 +24,7 @@ class BalanceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_balance)
+        installLockOverlay()
         Ui.edgeToEdge(this, findViewById(R.id.root))
 
         content = findViewById(R.id.content)
@@ -35,6 +39,8 @@ class BalanceActivity : Activity() {
             )
             finish()
         }
+
+        findViewById<View>(R.id.btn_logout).setOnClickListener { confirmLogout() }
 
         Store.loadSummary(this)?.let { render(it) } ?: renderEmpty()
         refresh()
@@ -68,6 +74,32 @@ class BalanceActivity : Activity() {
                         "Impossibile aggiornare. Controlla la connessione."
                 }
             }
+        }
+    }
+
+    private fun confirmLogout() {
+        AlertDialog.Builder(this)
+            .setTitle("Uscire dall'account?")
+            .setMessage("Chiude la sessione nell'app e cancella saldo e dati salvati sul telefono. Per rientrare servirà di nuovo login e OTP.")
+            .setNegativeButton("Annulla", null)
+            .setPositiveButton("Esci") { _, _ -> logout() }
+            .show()
+    }
+
+    private fun logout() {
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies {
+            cm.flush()
+            WebStorage.getInstance().deleteAllData()
+            Store.clearUserData(this)
+            getSystemService(NotificationManager::class.java).cancelAll()
+            BalanceWidget.updateAll(this)
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_LOGGED_OUT, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+            finish()
         }
     }
 
