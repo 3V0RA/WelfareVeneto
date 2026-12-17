@@ -242,7 +242,7 @@ class MainActivity : BaseActivity() {
 
     /**
      * Ponte per i file generati dalla pagina (buoni PDF): accetta messaggi solo
-     * dalla pagina principale del portale https://*.welfare.it, mai da siti esterni o iframe.
+     * dalla pagina principale del portale (sottodomini di welfare.it), mai da siti esterni o iframe.
      */
     private fun installDownloadBridge() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
