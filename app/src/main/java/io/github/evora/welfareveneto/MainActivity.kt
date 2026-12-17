@@ -6,6 +6,9 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -30,6 +33,9 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import android.widget.Toast
+import com.google.android.gms.auth.api.phone.SmsRetriever
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Status
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -40,6 +46,9 @@ class MainActivity : Activity() {
     private var geoCallback: GeolocationPermissions.Callback? = null
     private var geoOrigin: String? = null
     private var clearHistoryOnLoad = false
+    private var smsReceiverRegistered = false
+    private var otpListenStartedAt = 0L
+    private var pendingOtp: String? = null
     private lateinit var extBar: View
     private lateinit var extHost: TextView
 
@@ -152,6 +161,7 @@ class MainActivity : Activity() {
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 updateExternalBar(url)
+                onUrlChanged(url)
                 if (clearHistoryOnLoad) {
                     clearHistoryOnLoad = false
                     view.clearHistory()
@@ -160,6 +170,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.INVISIBLE
+                onUrlChanged(url)
                 CookieManager.getInstance().flush()
                 Sync.refreshSoon(this@MainActivity)
             }
@@ -273,6 +284,101 @@ class MainActivity : Activity() {
         )
     }
 
+    // ---- OTP automatico via SMS (SMS User Consent di Google) ----
+
+    private fun onUrlChanged(url: String?) {
+        val uri = url?.let { Uri.parse(it) } ?: return
+        if (!isPortal(uri.host)) return
+        val path = uri.path ?: ""
+        if (path.startsWith("/login") || path.startsWith("/otp-auth")) startOtpListener()
+        if (path.startsWith("/otp-auth")) pendingOtp?.let { fillOtp(it, 0) }
+    }
+
+    /** Ascolta il prossimo SMS con un codice (per 5 minuti). Non legge altri messaggi. */
+    private fun startOtpListener() {
+        val now = System.currentTimeMillis()
+        if (now - otpListenStartedAt < 60_000L) return
+        otpListenStartedAt = now
+        try {
+            if (!smsReceiverRegistered) {
+                val filter = IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(smsReceiver, filter, SmsRetriever.SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
+                } else {
+                    registerReceiver(smsReceiver, filter, SmsRetriever.SEND_PERMISSION, null)
+                }
+                smsReceiverRegistered = true
+            }
+            SmsRetriever.getClient(this).startSmsUserConsent(null)
+        } catch (e: Exception) {
+            // Senza Google Play services il codice si inserisce a mano, come sul sito.
+        }
+    }
+
+    private val smsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
+            val extras = intent.extras ?: return
+            val status = extras.get(SmsRetriever.EXTRA_STATUS) as? Status ?: return
+            if (status.statusCode != CommonStatusCodes.SUCCESS) return
+            val consent = extras.get(SmsRetriever.EXTRA_CONSENT_INTENT) as? Intent ?: return
+            // Apre solo la finestra di consenso di Google Play services, senza permessi su file.
+            val target = consent.resolveActivity(packageManager)
+            val grants = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            if (target?.packageName != "com.google.android.gms" || (consent.flags and grants) != 0) return
+            try {
+                startActivityForResult(consent, REQ_SMS)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun extractOtp(message: String): String? =
+        Regex("(?<!\\d)(\\d{6})(?!\\d)").find(message)?.groupValues?.get(1)
+            ?: Regex("(?<!\\d)(\\d{4,8})(?!\\d)").find(message)?.groupValues?.get(1)
+
+    /** Inserisce il codice nelle caselle del sito e conferma. Riprova finché la pagina è pronta. */
+    private fun fillOtp(code: String, attempt: Int) {
+        val uri = Uri.parse(web.url ?: "")
+        if (!isPortal(uri.host) || uri.path?.startsWith("/otp-auth") != true) {
+            pendingOtp = code // lo inserisce appena si arriva alla pagina del codice
+            return
+        }
+        val js = """
+            (function(code){
+              var inputs = Array.prototype.slice.call(document.querySelectorAll('input[autocomplete="one-time-code"], input[data-testid="otp-input"]'));
+              if (!inputs.length) return 'wait';
+              var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              var first = inputs[0];
+              first.focus();
+              setter.call(first, code);
+              first.dispatchEvent(new Event('input', { bubbles: true }));
+              setTimeout(function(){
+                var form = first.closest('form');
+                var btn = form && form.querySelector('button[type="submit"]:not([disabled])');
+                if (btn) btn.click();
+              }, 500);
+              return 'ok';
+            })(${JSONObject.quote(code)})
+        """.trimIndent()
+        web.evaluateJavascript(js) { result ->
+            if (result?.contains("ok") == true) {
+                pendingOtp = null
+                toast("Codice inserito")
+            } else if (attempt < 15) {
+                web.postDelayed({ fillOtp(code, attempt + 1) }, 400)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (smsReceiverRegistered) {
+            try { unregisterReceiver(smsReceiver) } catch (e: Exception) {}
+            smsReceiverRegistered = false
+        }
+        super.onDestroy()
+    }
+
     private fun isPortal(host: String?): Boolean =
         host != null && (host == "welfare.it" || host.endsWith(".welfare.it"))
 
@@ -364,6 +470,13 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SMS) {
+            if (resultCode == RESULT_OK) {
+                val msg = data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE) ?: return
+                extractOtp(msg)?.let { fillOtp(it, 0) }
+            }
+            return
+        }
         if (requestCode == REQ_FILE) {
             fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             fileCallback = null
@@ -394,5 +507,6 @@ class MainActivity : Activity() {
         private const val REQ_NOTIF = 1
         private const val REQ_LOC = 2
         private const val REQ_FILE = 3
+        private const val REQ_SMS = 4
     }
 }

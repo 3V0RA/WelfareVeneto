@@ -17,6 +17,7 @@ App Android **non ufficiale** per il portale welfare `sssregioneveneto.welfare.i
   - quando serve **rifare l'accesso**.
 - **Widget** per la schermata home con saldo disponibile e prossima scadenza.
 - **Scorciatoie "Saldo" e "Tutti i buoni"**: tieni premuta l'icona dell'app.
+- **Codice OTP automatico**: quando arriva l'SMS col codice di accesso, Android chiede "Consentire a WelfareVeneto di leggere questo messaggio?". Tocca **Consenti** e il codice viene inserito e confermato da solo. L'app non ha il permesso di leggere gli SMS: vede solo quel messaggio, solo durante il login e solo col tuo consenso (servono i servizi Google Play).
 - **Download** dei buoni (PDF) nella cartella `Download/WelfareVeneto`.
 
 ## Installazione
