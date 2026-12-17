@@ -131,8 +131,14 @@ class MainActivity : Activity() {
             allowFileAccess = false
             allowContentAccess = false
             saveFormData = false
+            // Prestazioni: usa la cache normalmente e prepara in anticipo le parti
+            // della pagina fuori schermo, per uno scorrimento più fluido.
+            cacheMode = WebSettings.LOAD_DEFAULT
+            offscreenPreRaster = true
         }
         Store.setUserAgent(this, web.settings.userAgentString)
+        // Il motore della pagina ha priorità alta anche quando l'app è in primo piano con altre finestre.
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
         installDownloadBridge()
 
         web.webViewClient = object : WebViewClient() {
@@ -153,7 +159,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                progress.visibility = View.GONE
+                progress.visibility = View.INVISIBLE
                 CookieManager.getInstance().flush()
                 Sync.refreshSoon(this@MainActivity)
             }
@@ -162,7 +168,8 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress.progress = newProgress
-                progress.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
+                val v = if (newProgress < 100) View.VISIBLE else View.INVISIBLE
+                if (progress.visibility != v) progress.visibility = v
             }
 
             override fun onGeolocationPermissionsShowPrompt(
